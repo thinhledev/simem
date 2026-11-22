@@ -30,7 +30,7 @@
     "websiteURL": "https://github.com/thinhledev/simem",
     "supportURL": "https://github.com/thinhledev/simem/issues",
     "logo": "./assets/simem.png",
-    "composerIcon": "./assets/simem.svg",
+    "composerIcon": "./assets/simem.png",
     "defaultPrompt": [
       "Set up simem memory for this machine",
       "What did we decide about this project before?",
