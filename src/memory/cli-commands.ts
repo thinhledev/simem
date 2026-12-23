@@ -361,7 +361,7 @@ export async function handleMemoryCommand(
         origin: "user",
       });
       await embedNewRows(memory, options.memoryConfig);
-      process.stdout.write(options.json ? `${JSON.stringify(saved)}\n` : `${saved.reinforced ? "Already known; reinforced" : "Saved"} as memory item ${saved.id}.\n`);
+      process.stdout.write(options.json ? `${JSON.stringify(saved)}\n` : `${saved.reinforced ? "Already known; reinforced" : "Saved"} as memory item ${saved.id}.${saved.redacted ? " A credential in it was redacted." : ""}\n`);
     } finally {
       memory.close();
     }

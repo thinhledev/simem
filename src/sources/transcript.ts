@@ -1,5 +1,5 @@
 import { open } from "node:fs/promises";
-import { cleanCursorText, contentTexts, isInjected } from "../handoff/sessions.js";
+import { cleanCursorText, contentTexts, humanText, isInjected } from "../handoff/sessions.js";
 import type { SourceAgent } from "./homes.js";
 
 // Incremental, zero-token transcript parsing. Reads only bytes after
@@ -77,7 +77,7 @@ function str(value: unknown): string | undefined {
 const NOISE_MESSAGES = new Set(["[Request interrupted by user]", "[Request interrupted by user for tool use]"]);
 
 function pushMessage(chunk: ParsedChunk, role: "user" | "assistant", text: string, timestamp?: string): void {
-  const cleaned = text.trim();
+  const cleaned = role === "user" ? humanText(text) : text.trim();
   if (!cleaned || isInjected(cleaned) || NOISE_MESSAGES.has(cleaned)) return;
   const previous = chunk.messages.at(-1);
   if (previous?.role === role && previous.text === cleaned) return;

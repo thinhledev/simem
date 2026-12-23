@@ -32,6 +32,36 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === "object" && !Array.isArray(value));
 }
 
+// Blocks the host app adds to a user message. They start on a line of their
+// own; a tag mentioned mid-sentence is the person's own text.
+const INJECTED_BLOCKS =
+  /^[ \t]*<(system-reminder|system-note|session-context|task-notification|local-command-caveat|local-command-stdout)\b[^>]*>[\s\S]*?<\/\1\b[^>]*>/gm;
+
+// Cloud sessions and agent-to-agent messages arrive as one machine-written
+// envelope. Only the elements marked as a person's are something a person said.
+const ENVELOPE = /^[ \t]*<(?:wake\s+reason=|coordinator-relay>|relay\s+from=)/m;
+const HUMAN_ELEMENT = /<(message|cited)\b([^>]*)>([\s\S]*?)<\/\1>/g;
+
+const ENTITIES: Record<string, string> = { lt: "<", gt: ">", quot: '"', "#34": '"', "#39": "'", apos: "'", amp: "&" };
+
+function envelopeHumanText(text: string): string {
+  const parts: string[] = [];
+  for (const [, , attributes = "", body = ""] of text.matchAll(HUMAN_ELEMENT)) {
+    if (!/\b(?:from="human"|author="user")/.test(attributes) || /\btrust="(?!principal")/.test(attributes)) continue;
+    const decoded = body.replace(/&(lt|gt|quot|apos|amp|#34|#39);/g, (_, name: string) => ENTITIES[name] ?? "");
+    parts.push(decoded.replace(/<!--[\s\S]*?-->/g, "").trim());
+  }
+  return parts.filter(Boolean).join("\n\n");
+}
+
+// What the person actually wrote in a "user" message, without the text the
+// host app or another agent put around it. Without this, a host's "do not ..."
+// would be remembered as the user's own constraint. Empty when nothing is left.
+export function humanText(text: string): string {
+  if (ENVELOPE.test(text)) return envelopeHumanText(text);
+  return text.replace(INJECTED_BLOCKS, "").trim();
+}
+
 export function isInjected(text: string): boolean {
   const trimmed = text.trimStart();
   return INJECTED_PREFIXES.some((prefix) => trimmed.startsWith(prefix));
@@ -272,7 +302,7 @@ export async function resolveSession(
 }
 
 function addMessage(messages: TranscriptMessage[], role: "user" | "assistant", text: string, timestamp?: string): void {
-  const cleaned = text.trim();
+  const cleaned = role === "user" ? humanText(text) : text.trim();
   if (!cleaned || isInjected(cleaned)) return;
   const previous = messages.at(-1);
   if (previous?.role === role && previous.text === cleaned) return;

@@ -33,7 +33,7 @@ import { MEMORY_CATEGORIES, MEMORY_KINDS, type MemoryCategory } from "./types.js
 // alongside per-hit preview truncation, in case a high `limit` still adds up.
 const MAX_PREVIEW_RESPONSE_CHARS = 8_000;
 
-export const SERVER_INFO = { name: "simem-memory", version: "2.0.4" };
+export const SERVER_INFO = { name: "simem-memory", version: "2.0.5" };
 export const PROTOCOL_VERSION = "2024-11-05";
 
 interface JsonRpcRequest {
@@ -381,7 +381,11 @@ async function callTool(memory: MemoryDb, cwd: string, toolName: string, args: R
       sourceCheckpointId: resolveSourceCheckpointId(memory, state.currentCheckpointId),
     });
     if (!saved.reinforced) await embedNewRows(memory, memoryConfig);
-    return toolResult(saved.reinforced ? { id: saved.id, reinforced: true } : { id: saved.id });
+    return toolResult({
+      id: saved.id,
+      ...(saved.reinforced ? { reinforced: true } : {}),
+      ...(saved.redacted ? { redacted: true, note: "A credential in the text was replaced before saving." } : {}),
+    });
   }
   throw new Error(`Unknown tool: ${name}`);
 }

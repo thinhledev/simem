@@ -25,3 +25,23 @@ test("leaves ordinary prose and code alone", () => {
   const input = "Use the token bucket in src/rate-limit.ts; the PASSWORD field is validated by zod. const apiKey = config.apiKey;";
   assert.deepEqual(sanitize(input), { text: input, redactions: {} });
 });
+
+test("redacts Kaggle credentials, bearer tokens, and passwords given in prose", () => {
+  const cases: Array<[input: string, secret: string]> = [
+    ["the bare token is KGAT_0123456789abcdef0123", "0123456789abcdef0123"],
+    ["KAGGLE_KEY=0123456789abcdef0123456789abcdef", "0123456789abcdef"],
+    ['{"username":"sam","key":"0123456789abcdef0123456789abcdef"}', "0123456789abcdef"],
+    ["postgres://admin:hunter22xyz@db.internal/app", "hunter22xyz"],
+    ["Authorization: Bearer abc123def456ghi789jkl", "abc123def456"],
+    ["The staging password is hunter22 for now.", "hunter22"],
+  ];
+  for (const [input, secret] of cases) {
+    const { text, redactions } = sanitize(input);
+    assert.ok(!text.includes(secret), `${secret} leaked: ${text}`);
+    assert.equal(Object.values(redactions).reduce((a, b) => a + b, 0), 1, input);
+    assert.deepEqual(sanitize(text), { text, redactions: {} }, "redacting twice changes nothing");
+  }
+  for (const input of ["The password is required for admins.", "Use Bearer authentication/authorization headers.", 'Set "key": "cache-by-user" in the config.', "The key idea is reusing scratch qubits."]) {
+    assert.deepEqual(sanitize(input), { text: input, redactions: {} });
+  }
+});

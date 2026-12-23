@@ -125,3 +125,15 @@ test("reindex backfills a checkpoint tree and --rebuild stays idempotent", withS
     memory.close();
   }
 });
+
+test("credentials in a checkpoint's messages are redacted in the index", withSqlite, async () => {
+  const memory = await openMemoryDb(process.cwd(), { path: ":memory:" });
+  assert.ok(memory);
+  try {
+    indexCheckpoint(memory, manifest("cp-secret"), [{ role: "user", text: "Use ghp_abcdefghijklmnopqrstuvwxyz0123456789 for the deploy." }], "/tmp/cp-secret");
+    const row = memory.db.prepare("SELECT text FROM messages").get() as { text: string };
+    assert.equal(row.text, "Use ghp_[REDACTED:github-token] for the deploy.");
+  } finally {
+    memory.close();
+  }
+});

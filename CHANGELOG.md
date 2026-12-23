@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.0.5
+
+### Fixed
+- **Host text is no longer remembered as yours.** Text an app adds to a user message (`<system-reminder>` and similar blocks), and the wrapper around messages in Claude Code cloud sessions, is dropped before notes, summaries, and search see it. Before, a host's "do not …" could be saved as one of your constraints. What a person wrote inside the wrapper is kept.
+- **Credentials are redacted on every save.** `memory_save`, `simem memory add`, notes from imported bundles, and checkpoint messages stored text as given; only captured transcripts were redacted. `memory_save` now also tells the agent when it replaced something.
+- Text that was already redacted is no longer counted as redacted again in `simem stats`.
+
+### Added
+- Redaction covers Kaggle tokens and `kaggle.json` keys, `Bearer` tokens, and passwords given in prose ("the password is …").
+
+Notes saved by earlier versions are not changed; use `simem memory forget <id>` to remove one.
+
 ## 2.0.4
 
 ### Changed

@@ -4,6 +4,7 @@ import { openMemoryDb } from "./db.js";
 import { distillWithRules } from "./distill/rules.js";
 import { runDistill, type DistillRunner } from "./distill/runner.js";
 import { upsertMemoryItem, type MemoryOrigin } from "./items.js";
+import { sanitizeText } from "./sanitize.js";
 import { recordSavings } from "./savings.js";
 import {
   MEMORY_CATEGORIES,
@@ -201,7 +202,7 @@ function writeSummary(memory: MemoryDb, checkpointId: string, createdAt: string,
     .prepare(
       "INSERT INTO summaries (level, text, covers_from, covers_to, checkpoint_count, created_at, milestone) VALUES (1, ?, ?, ?, 1, ?, ?)",
     )
-    .run(output.summary, checkpointId, checkpointId, createdAt, output.milestone ? 1 : 0);
+    .run(sanitizeText(output.summary), checkpointId, checkpointId, createdAt, output.milestone ? 1 : 0);
 }
 
 // Tier 0.5: the agent app's own session title and status line (Claude app

@@ -131,3 +131,22 @@ test("a forgotten item stays forgotten when the same fact is restated or re-extr
     memory.close();
   }
 });
+
+test("credentials are redacted before an item is stored, whoever saves it", withSqlite, async () => {
+  const memory = await openMemoryDb(process.cwd(), { path: ":memory:" });
+  assert.ok(memory);
+  try {
+    for (const origin of ["agent", "user", "import", "llm", "rule"] as const) {
+      const saved = upsertMemoryItem(memory, { kind: "semantic", text: `Deploys from ${origin} use ghp_abcdefghijklmnopqrstuvwxyz0123456789.`, importance: 7, origin });
+      assert.equal(saved.redacted, true);
+    }
+    const texts = (memory.db.prepare("SELECT text FROM memory_items").all() as Array<{ text: string }>).map((row) => row.text);
+    assert.ok(texts.length > 0);
+    for (const text of texts) assert.match(text, /use ghp_\[REDACTED:github-token\]/);
+    const counter = memory.db.prepare("SELECT value FROM counters WHERE key = 'redact:github-token'").get() as { value: number };
+    assert.equal(counter.value, 5);
+    assert.deepEqual(Object.keys(upsertMemoryItem(memory, { kind: "semantic", text: "Deploy only from CI.", importance: 7, origin: "user" })), ["id", "reinforced"]);
+  } finally {
+    memory.close();
+  }
+});
