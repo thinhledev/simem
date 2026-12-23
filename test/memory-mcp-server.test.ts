@@ -595,3 +595,22 @@ test("runMcpServer streams newline-delimited JSON-RPC responses over stdio", wit
   const lines = chunks.join("").trim().split("\n").map((line) => JSON.parse(line) as { id: number });
   assert.deepEqual(lines.map((line) => line.id), [1, 2]);
 });
+
+test("tools/call memory_save never stores a credential, and tells the agent it was replaced", withSqlite, async () => {
+  await withMemory(async (memory, cwd) => {
+    const response = await handleRequest(
+      memory,
+      cwd,
+      JSON.stringify({
+        jsonrpc: "2.0",
+        id: 60,
+        method: "tools/call",
+        params: { name: "memory_save", arguments: { text: "The staging password is hunter22xyz.", kind: "semantic", importance: 8 } },
+      }),
+    );
+    const saved = JSON.parse((response?.result as { content: Array<{ text: string }> }).content[0]?.text ?? "{}");
+    assert.equal(saved.redacted, true);
+    const row = memory.db.prepare("SELECT text FROM memory_items WHERE id = ?").get(saved.id) as { text: string };
+    assert.equal(row.text, "The staging password is [REDACTED]");
+  });
+});

@@ -1,6 +1,8 @@
 import type { CheckpointManifest, TranscriptMessage } from "../handoff/types.js";
 import type { MemoryDb } from "./db.js";
 import { openMemoryDb } from "./db.js";
+import { recordRedactions } from "./counters.js";
+import { sanitize } from "./sanitize.js";
 
 // Pure parsing — no LLM call. Safe to run inside the token-free checkpoint
 // path. Re-ingesting the same checkpoint id is an upsert, not a duplicate.
@@ -54,7 +56,9 @@ export function indexCheckpoint(
     "INSERT INTO messages (checkpoint_id, seq, role, text, timestamp) VALUES (?, ?, ?, ?, ?)",
   );
   messages.forEach((message, seq) => {
-    insert.run(manifest.id, seq, message.role, message.text, message.timestamp ?? null);
+    const clean = sanitize(message.text);
+    recordRedactions(memory, clean.redactions);
+    insert.run(manifest.id, seq, message.role, clean.text, message.timestamp ?? null);
   });
 }
 

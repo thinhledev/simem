@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
+import { recordRedactions } from "./counters.js";
 import type { MemoryDb } from "./db.js";
+import { sanitize } from "./sanitize.js";
 import type { MemoryCategory, MemoryKind } from "./types.js";
 
 // Which distillation tier (or person) wrote a memory item.
@@ -49,6 +51,8 @@ export interface UpsertResult {
   id: number;
   /** True when an existing active item was reinforced instead of a new row being inserted. */
   reinforced: boolean;
+  /** Set when a credential in the text was replaced before storing it. */
+  redacted?: true;
 }
 
 function findDuplicate(memory: MemoryDb, input: MemoryItemInput, hash: string): { id: number; archived: boolean } | undefined {
@@ -74,8 +78,13 @@ function findDuplicate(memory: MemoryDb, input: MemoryItemInput, hash: string): 
 // category) is reinforced: it keeps its id, its last_reinforced_at moves to
 // when it was restated (never backwards, so a backfill over old checkpoints
 // can't make a fact look fresher or staler than it is), and it keeps the
-// higher importance. `now` is when the fact was stated, e.g. the checkpoint's time.
-export function upsertMemoryItem(memory: MemoryDb, input: MemoryItemInput, now = new Date().toISOString()): UpsertResult {
+// higher importance. Credentials are redacted here, so no caller can store one.
+// `now` is when the fact was stated, e.g. the checkpoint's time.
+export function upsertMemoryItem(memory: MemoryDb, item: MemoryItemInput, now = new Date().toISOString()): UpsertResult {
+  const clean = sanitize(item.text);
+  const input = { ...item, text: clean.text };
+  const redacted = Object.keys(clean.redactions).length > 0 ? { redacted: true as const } : {};
+  recordRedactions(memory, clean.redactions);
   const hash = contentHash(input.text);
   const duplicate = findDuplicate(memory, input, hash);
   if (duplicate !== undefined) {
@@ -86,7 +95,7 @@ export function upsertMemoryItem(memory: MemoryDb, input: MemoryItemInput, now =
         )
         .run(now, input.importance, duplicate.id);
     }
-    return { id: duplicate.id, reinforced: true };
+    return { id: duplicate.id, reinforced: true, ...redacted };
   }
   const result = memory.db
     .prepare(
@@ -110,5 +119,5 @@ export function upsertMemoryItem(memory: MemoryDb, input: MemoryItemInput, now =
       .prepare("UPDATE memory_items SET status = 'superseded', superseded_by = ? WHERE id = ? AND status = 'active'")
       .run(id, input.supersedes);
   }
-  return { id, reinforced: false };
+  return { id, reinforced: false, ...redacted };
 }

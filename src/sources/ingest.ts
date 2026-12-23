@@ -5,7 +5,7 @@ import { consolidateCheckpoint } from "../memory/consolidate.js";
 import { openMemoryDb, type MemoryDb } from "../memory/db.js";
 import { isInternalMemoryPrompt } from "../memory/internal-prompt.js";
 import { recordRedactions } from "../memory/counters.js";
-import { sanitize } from "../memory/sanitize.js";
+import { sanitize, sanitizeText } from "../memory/sanitize.js";
 import { embedNewRows } from "../vec/client.js";
 import { openGlobalDb } from "../store/global-db.js";
 import { resolveProject } from "../store/project.js";
@@ -89,7 +89,7 @@ function writeChunk(memory: MemoryDb, file: TranscriptFile, key: string, externa
         file.sourceDir ?? null,
         chunk.meta.surface ?? "unknown",
         cwd,
-        chunk.meta.title ?? null,
+        chunk.meta.title ? sanitizeText(chunk.meta.title) : null,
         chunk.meta.model ?? null,
         file.path,
         startedAt,

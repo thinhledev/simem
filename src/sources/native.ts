@@ -290,9 +290,11 @@ export function listGlobalItems(limit = 50): GlobalItem[] {
 }
 
 // promote: copy a project item into the user-wide store; demote: remove it.
-export function promoteToGlobal(text: string, category: string | null, importance: number, projectId: string): number {
+export function promoteToGlobal(rawText: string, category: string | null, importance: number, projectId: string): number {
   const db = openGlobalDb();
   if (!db) throw new Error("Global memory requires node:sqlite (Node.js >= 22.5)");
+  // Items saved before 2.0.5 may still hold a credential.
+  const text = sanitizeText(rawText);
   try {
     const now = new Date().toISOString();
     db.prepare(
